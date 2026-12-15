@@ -20,6 +20,9 @@ LECTURE_PAGES = [
 
     ("Lecture 3 – Measures of Central Tendency",
      "Lecture_03_Central_Tendency.py", "📈"),
+    
+    ("Lecture 4 – Measures of Dispersion",
+ "Lecture_04_Measures_of_Dispersion.py", "📉"),
 ]
 
 
