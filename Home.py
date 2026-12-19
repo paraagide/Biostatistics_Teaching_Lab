@@ -1,122 +1,173 @@
 
-import streamlit as st
 from pathlib import Path
+import streamlit as st
 
+# --------------------------------------------------
+# Page configuration
+# --------------------------------------------------
 st.set_page_config(
     page_title="Biostatistics Teaching Lab",
     page_icon="📊",
     layout="wide"
 )
 
+# --------------------------------------------------
+# Project paths
+# --------------------------------------------------
 PROJECT_DIR = Path(__file__).resolve().parent
 LECTURES_DIR = PROJECT_DIR / "Lectures"
 
+# --------------------------------------------------
+# Lecture registry
+# --------------------------------------------------
 LECTURE_PAGES = [
-    ("Lecture 1 – Introduction",
-     "Lecture_01_Introduction_Biostatistics.py", "📘"),
-
-    ("Lecture 2 – Descriptive Statistics",
-     "Lecture_02_Descriptive_Statistics.py", "📊"),
-
-    ("Lecture 3 – Measures of Central Tendency",
-     "Lecture_03_Central_Tendency.py", "📈"),
-    
-    ("Lecture 4 – Measures of Dispersion",
- "Lecture_04_Measures_of_Dispersion.py", "📉"),
+    (
+        "Lecture 1 – Introduction to Biostatistics",
+        "Lecture_01_Introduction_Biostatistics.py",
+        "📘"
+    ),
+    (
+        "Lecture 2 – Descriptive Statistics",
+        "Lecture_02_Descriptive_Statistics.py",
+        "📊"
+    ),
+    (
+        "Lecture 3 – Measures of Central Tendency",
+        "Lecture_03_Central_Tendency.py",
+        "📈"
+    ),
+    (
+        "Lecture 4 – Measures of Dispersion",
+        "Lecture_04_Measures_of_Dispersion.py",
+        "📉"
+    ),
+    (
+        "Lecture 5 – Correlation",
+        "Lecture_05_Correlation.py",
+        "🔗"
+    ),
 ]
 
-
+# --------------------------------------------------
+# Home page
+# --------------------------------------------------
 def home_page():
 
     st.title("📊 Biostatistics Teaching Lab")
+
     st.subheader(
-        "B.Pharm | BP801T – Biostatistics and Research Methodology"
+        "BP801T – Biostatistics and Research Methodology"
     )
 
     st.write(
-        "Welcome to the interactive, lecture-wise Biostatistics Teaching Lab."
+        """
+        Welcome to the interactive Biostatistics Teaching Lab.
+
+        This platform is designed to help students understand
+        statistical concepts through explanations, worked examples,
+        interactive demonstrations and practical exercises.
+        """
     )
 
-    available_count = sum(
-        1 for _, filename, _ in LECTURE_PAGES
-        if (LECTURES_DIR / filename).is_file()
+    st.divider()
+
+    st.header("📚 Course Structure")
+
+    st.write(
+        "Select a lecture from the navigation menu to begin learning."
     )
 
-    st.info(
-        f"{available_count} lectures are currently available. "
-        "Further lectures will be activated as they are developed."
-    )
-
-    st.markdown("### Course structure")
-
-    units = [
-        ("Unit I", "Lectures 1–10",
-         "Introduction, frequency distribution, central tendency, dispersion and correlation"),
-
-        ("Unit II", "Lectures 11–20",
-         "Regression, probability, distributions, sampling and parametric tests"),
-
-        ("Unit III", "Lectures 21–30",
-         "Non-parametric tests, research methodology, graphs and clinical studies"),
-
-        ("Unit IV", "Lectures 31–38",
-         "Blocking, confounding, regression modelling and statistical software"),
-
-        ("Unit V", "Lectures 39–45",
-         "Factorial designs and response surface methodology"),
-    ]
-
-    for unit, lecture_range, description in units:
-
-        with st.container(border=True):
-
-            left, right = st.columns([1, 4])
-
-            left.markdown(f"**{unit}**")
-            left.caption(lecture_range)
-
-            right.write(description)
-
-    st.markdown("### Available lectures")
+    available_count = 0
 
     for title, filename, icon in LECTURE_PAGES:
 
-        if (LECTURES_DIR / filename).is_file():
+        lecture_path = LECTURES_DIR / filename
 
-            with st.container(border=True):
-
-                st.markdown(f"#### {icon} {title}")
-                st.caption("Open this lecture from the sidebar.")
-
+        if lecture_path.exists():
+            available_count += 1
+            st.success(f"{icon} {title}")
         else:
-
             st.warning(
-                f"{title}: missing file. "
-                f"Expected: Lectures/{filename}"
+                f"{icon} {title} – Lecture file not yet available"
             )
 
-    st.markdown("### How to use the lab")
+    st.divider()
+
+    st.header("🎯 Learning approach")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown("### 📖 Learn")
+        st.write(
+            "Understand statistical concepts through "
+            "structured explanations and formulae."
+        )
+
+    with col2:
+        st.markdown("### 📊 Explore")
+        st.write(
+            "Work with datasets, tables, graphs and "
+            "interactive statistical demonstrations."
+        )
+
+    with col3:
+        st.markdown("### ✍️ Practise")
+        st.write(
+            "Calculate statistical measures and enter "
+            "your answers to receive immediate feedback."
+        )
+
+    st.divider()
+
+    st.header("📁 Working with datasets")
 
     st.write(
-        "1. Select a lecture from the sidebar.\n"
-        "2. Study the explanations and pharmaceutical examples.\n"
-        "3. Explore the interactive demonstrations.\n"
-        "4. Attempt the activities and review the feedback."
+        """
+        Depending on the lecture, students can work with:
+
+        1. The teaching dataset available in the repository's data folder.
+        2. Their own uploaded Excel or CSV files.
+        3. Values entered directly into interactive tables.
+        """
+    )
+
+    st.divider()
+
+    st.caption(
+        "Biostatistics Teaching Lab | "
+        "Pharmacy Education | Interactive Learning"
     )
 
 
+# --------------------------------------------------
+# Streamlit multipage navigation
+# --------------------------------------------------
+
 pages = [
-    st.Page(home_page, title="Home", icon="🏠", default=True)
+    st.Page(
+        home_page,
+        title="Home",
+        icon="🏠",
+        default=True
+    )
 ]
 
+# Add lecture pages only when their files exist
 for title, filename, icon in LECTURE_PAGES:
 
-    file_path = LECTURES_DIR / filename
+    lecture_path = LECTURES_DIR / filename
 
-    if file_path.is_file():
+    if lecture_path.exists():
 
         pages.append(
-            st.Page(str(file_path), title=title, icon=icon)
+            st.Page(
+                str(lecture_path),
+                title=title,
+                icon=icon
+            )
         )
 
+# Run navigation
 st.navigation(pages).run()
+
