@@ -1,0 +1,394 @@
+from pathlib import Path
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+st.set_page_config(page_title="Lecture 5 – Correlation", page_icon="🔗", layout="wide")
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = PROJECT_DIR / "data" / "Health_Records_Teaching_Dataset.xlsx"
+
+st.title("Lecture 5 – Correlation")
+st.caption("BP801T – Biostatistics and Research Methodology")
+st.markdown("""
+**Learning outcomes**
+
+By the end of this lecture, students should be able to:
+1. Explain positive, negative and zero correlation.
+2. Explore relationships between two quantitative variables using a scatter plot.
+3. Calculate and interpret covariance and explain its limitation.
+4. Standardise observations as Z-scores and calculate Pearson's correlation coefficient.
+5. Derive the computational formula for Pearson's correlation coefficient from the Z-score formula.
+6. Explain geometrically why Pearson's correlation coefficient is the cosine of the angle between two centred data vectors.
+""")
+
+def load_data():
+    if DATA_PATH.exists():
+        try:
+            return pd.read_excel(DATA_PATH)
+        except Exception as exc:
+            st.error(f"Could not read the repository dataset: {exc}")
+    return None
+
+def read_uploaded_file(uploaded):
+    if uploaded is None:
+        return None
+    try:
+        if uploaded.name.lower().endswith(".csv"):
+            return pd.read_csv(uploaded)
+        return pd.read_excel(uploaded)
+    except Exception as exc:
+        st.error(f"Could not read the uploaded file: {exc}")
+        return None
+
+def numeric_columns(df):
+    return df.select_dtypes(include=np.number).columns.tolist()
+
+def sample_data(df, key, n):
+    if key not in st.session_state or st.session_state.get(key + "_n") != n:
+        st.session_state[key] = df.sample(n=n, random_state=None).reset_index(drop=True)
+        st.session_state[key + "_n"] = n
+    return st.session_state[key]
+
+tabs = st.tabs([
+    "1. Meaning of correlation",
+    "2. Explore the dataset",
+    "3. Covariance laboratory",
+    "4. Z-scores and derivation",
+    "5. Correlation as an angle"
+])
+
+with tabs[0]:
+    st.header("What is correlation?")
+    st.write("""
+Correlation describes the **direction and strength of association** between two variables.
+It helps us examine whether changes in one variable tend to accompany changes in another.
+Correlation does not, by itself, establish a cause-and-effect relationship.
+""")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.markdown("#### Positive correlation")
+        st.write("Higher values of X tend to occur with higher values of Y.")
+        fig, ax = plt.subplots()
+        ax.scatter([1, 2, 3, 4, 5], [1.2, 2.1, 2.7, 4.2, 4.8])
+        ax.set(xlabel="X", ylabel="Y", title="Positive association")
+        st.pyplot(fig)
+        plt.close(fig)
+    with c2:
+        st.markdown("#### Negative correlation")
+        st.write("Higher values of X tend to occur with lower values of Y.")
+        fig, ax = plt.subplots()
+        ax.scatter([1, 2, 3, 4, 5], [5, 4.1, 3.2, 2.1, 1.2])
+        ax.set(xlabel="X", ylabel="Y", title="Negative association")
+        st.pyplot(fig)
+        plt.close(fig)
+    with c3:
+        st.markdown("#### Weak/no linear correlation")
+        st.write("There is no clear straight-line pattern.")
+        fig, ax = plt.subplots()
+        ax.scatter([1, 2, 3, 4, 5, 6], [3, 1, 4, 2, 5, 3.5])
+        ax.set(xlabel="X", ylabel="Y", title="Weak linear association")
+        st.pyplot(fig)
+        plt.close(fig)
+    st.info("Pearson's r measures the strength and direction of a linear relationship. A curved relationship may exist even when Pearson's r is near zero.")
+
+with tabs[1]:
+    st.header("Explore relationships in the teaching dataset")
+    uploaded = st.file_uploader("Optionally upload an Excel or CSV dataset", type=["xlsx", "xls", "csv"], key="corr_upload")
+    df = read_uploaded_file(uploaded) if uploaded else load_data()
+    if df is None:
+        st.warning("Place Health_Records_Teaching_Dataset.xlsx in the repository's data folder, or upload a dataset above.")
+    else:
+        cols = numeric_columns(df)
+        if len(cols) < 2:
+            st.error("The selected dataset must contain at least two numeric columns.")
+        else:
+            st.write(f"Dataset contains **{len(df):,} records** and **{len(df.columns)} columns**.")
+            xcol = st.selectbox("Select X variable", cols, index=0, key="corr_xcol")
+            y_options = [c for c in cols if c != xcol]
+            ycol = st.selectbox("Select Y variable", y_options, index=0, key="corr_ycol")
+            max_n = len(df)
+            n = st.slider("Number of observations in the sample", min_value=3, max_value=max_n, value=min(30, max_n), key="corr_n")
+            if st.button("Generate / refresh random sample", key="corr_refresh"):
+                st.session_state.pop("corr_sample", None)
+            sample = sample_data(df[[xcol, ycol]].dropna(), "corr_sample", min(n, len(df[[xcol, ycol]].dropna())))
+            st.dataframe(sample, use_container_width=True)
+            if len(sample) >= 3:
+                r = sample[xcol].corr(sample[ycol])
+                cov = sample[xcol].cov(sample[ycol])
+                fig, ax = plt.subplots()
+                ax.scatter(sample[xcol], sample[ycol])
+                ax.set(xlabel=xcol, ylabel=ycol, title=f"Scatter plot: {xcol} vs {ycol}")
+                st.pyplot(fig)
+                plt.close(fig)
+                a, b = st.columns(2)
+                a.metric("Sample covariance", f"{cov:.5g}")
+                b.metric("Pearson correlation (r)", f"{r:.4f}")
+                st.write("Interpret r by its sign (direction) and absolute magnitude (strength). The interpretation also depends on context and the scatter plot.")
+            st.caption("The sample remains unchanged when you interact with other controls. Use the refresh button to draw a new random sample.")
+
+with tabs[2]:
+    st.header("Covariance laboratory")
+    st.write("For paired observations, the sample covariance is:")
+    st.latex(
+        r"s_{xy}=\frac{1}{n-1}"
+        r"\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})"
+    )
+    st.markdown("""
+- **Positive covariance:** the two variables tend to deviate from their means in the same direction.
+- **Negative covariance:** the two variables tend to deviate in opposite directions.
+- Covariance is expressed in the **product of the units** of X and Y.
+""")
+    st.subheader("Enter three paired observations")
+    default = pd.DataFrame({"X": [1.0, 2.0, 3.0], "Y": [2.0, 4.0, 5.0]})
+    edited = st.data_editor(default, num_rows="fixed", use_container_width=True, key="cov_editor")
+    try:
+        xx = pd.to_numeric(edited["X"]).to_numpy(dtype=float)
+        yy = pd.to_numeric(edited["Y"]).to_numpy(dtype=float)
+        if np.isfinite(xx).all() and np.isfinite(yy).all() and len(xx) >= 2:
+            cov = np.cov(xx, yy, ddof=1)[0, 1]
+            r = np.corrcoef(xx, yy)[0, 1] if np.std(xx, ddof=1) and np.std(yy, ddof=1) else np.nan
+            st.metric("Sample covariance", f"{cov:.5g}")
+            st.metric("Pearson r", f"{r:.4f}" if np.isfinite(r) else "Undefined (zero variation)")
+            fig, ax = plt.subplots()
+            ax.scatter(xx, yy)
+            ax.set(xlabel="X", ylabel="Y", title="Your three paired observations")
+            st.pyplot(fig)
+            plt.close(fig)
+        else:
+            st.warning("Enter at least two finite numeric pairs.")
+    except Exception:
+        st.warning("Please enter numeric values in both columns.")
+    st.subheader("Why covariance can be difficult to interpret")
+    st.write("""
+Covariance depends on the units and scale of both variables. If X is converted from metres to centimetres,
+its numerical covariance with Y is multiplied by 100, even though the pattern of points has not changed.
+If both X and Y are rescaled, covariance changes by the product of the two scale factors.
+Therefore, covariance has no fixed upper or lower limit and its magnitude is difficult to compare across
+different pairs of variables. Standardising the variables produces the unit-free correlation coefficient.
+""")
+    st.write("Standardisation removes the units:")
+    st.latex(r"r_{xy}=\frac{s_{xy}}{s_x\,s_y}")
+
+with tabs[3]:
+    st.header("From Z-scores to Pearson's computational formula")
+    st.write(
+        "We will start with the definition based on standardised observations and "
+        "transform it, step by step, into the formula calculated from raw X and Y values."
+    )
+
+    st.subheader("Step 1 – Standardise the observations")
+    st.write("For the i-th pair of observations:")
+    st.latex(r"z_{x_i}=\frac{x_i-\bar{x}}{s_x}"
+             r"\qquad\qquad"
+             r"z_{y_i}=\frac{y_i-\bar{y}}{s_y}")
+    st.write("Here, sₓ and sᵧ are the sample standard deviations.")
+
+    st.subheader("Step 2 – Write correlation in terms of Z-scores")
+    st.write("Pearson's sample correlation is the mean product of the paired Z-scores:")
+    st.latex(r"\boxed{r=\frac{1}{n-1}\sum_{i=1}^{n}z_{x_i}z_{y_i}}")
+    st.write("Substitute the expressions for the two Z-scores:")
+    st.latex(
+        r"r=\frac{1}{n-1}\sum_{i=1}^{n}"
+        r"\left(\frac{x_i-\bar{x}}{s_x}\right)"
+        r"\left(\frac{y_i-\bar{y}}{s_y}\right)"
+    )
+    st.write("Since sₓ and sᵧ are constants for the sample, take them outside the summation:")
+    st.latex(
+        r"r=\frac{1}{(n-1)s_xs_y}"
+        r"\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})"
+    )
+
+    st.subheader("Step 3 – Substitute the standard deviation formulae")
+    st.write("Recall the sample standard deviations:")
+    st.latex(
+        r"s_x=\sqrt{\frac{\sum_{i=1}^{n}(x_i-\bar{x})^2}{n-1}}"
+        r"\qquad"
+        r"s_y=\sqrt{\frac{\sum_{i=1}^{n}(y_i-\bar{y})^2}{n-1}}"
+    )
+    st.write("Their product, multiplied by (n − 1), simplifies to:")
+    st.latex(
+        r"(n-1)s_xs_y="
+        r"\sqrt{\left[\sum_{i=1}^{n}(x_i-\bar{x})^2\right]"
+        r"\left[\sum_{i=1}^{n}(y_i-\bar{y})^2\right]}"
+    )
+    st.write("Substitute this into the expression for r:")
+    st.latex(
+        r"\boxed{"
+        r"r=\frac{\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})}"
+        r"{\sqrt{\left[\sum_{i=1}^{n}(x_i-\bar{x})^2\right]"
+        r"\left[\sum_{i=1}^{n}(y_i-\bar{y})^2\right]}}"
+        r"}"
+    )
+
+    st.subheader("Step 4 – Express the deviations using raw totals")
+    st.write("Expand the numerator:")
+    st.latex(
+        r"\begin{aligned}"
+        r"\sum(x_i-\bar{x})(y_i-\bar{y})"
+        r"&=\sum x_iy_i-\bar{x}\sum y_i-\bar{y}\sum x_i+n\bar{x}\bar{y}\\"
+        r"&=\sum x_iy_i-\frac{(\sum x_i)(\sum y_i)}{n}"
+        r"\end{aligned}"
+    )
+    st.write("Similarly, expand the two sums of squared deviations:")
+    st.latex(
+        r"\sum(x_i-\bar{x})^2"
+        r"=\sum x_i^2-\frac{(\sum x_i)^2}{n}"
+    )
+    st.latex(
+        r"\sum(y_i-\bar{y})^2"
+        r"=\sum y_i^2-\frac{(\sum y_i)^2}{n}"
+    )
+
+    st.subheader("Step 5 – Substitute and simplify")
+    st.write("Putting these three identities into the deviation-based formula gives:")
+    st.latex(
+        r"r=\frac{\sum x_iy_i-\frac{(\sum x_i)(\sum y_i)}{n}}"
+        r"{\sqrt{\left[\sum x_i^2-\frac{(\sum x_i)^2}{n}\right]"
+        r"\left[\sum y_i^2-\frac{(\sum y_i)^2}{n}\right]}}"
+    )
+    st.write(
+        "Multiply the numerator and the expression inside each square-root bracket "
+        "by n. Equivalently, multiply the complete numerator and denominator by n:"
+    )
+    st.latex(
+        r"\boxed{"
+        r"r=\frac{n\sum_{i=1}^{n}x_iy_i-(\sum_{i=1}^{n}x_i)(\sum_{i=1}^{n}y_i)}"
+        r"{\sqrt{\left[n\sum_{i=1}^{n}x_i^2-(\sum_{i=1}^{n}x_i)^2\right]"
+        r"\left[n\sum_{i=1}^{n}y_i^2-(\sum_{i=1}^{n}y_i)^2\right]}}"
+        r"}"
+    )
+    st.success(
+        "This is the computational formula for Pearson's correlation coefficient. "
+        "It is derived directly from the Z-score definition, not a separate measure."
+    )
+
+    st.subheader("Verify the derivation with your own dataset")
+    st.write("Edit the paired observations. Both methods should give the same value of r.")
+    example = pd.DataFrame({"X": [2.0, 4.0, 5.0, 7.0], "Y": [1.0, 3.0, 4.0, 8.0]})
+    dat = st.data_editor(example, num_rows="dynamic", key="derive_editor", use_container_width=True)
+    try:
+        x = pd.to_numeric(dat["X"], errors="coerce").to_numpy(dtype=float)
+        y = pd.to_numeric(dat["Y"], errors="coerce").to_numpy(dtype=float)
+        valid = np.isfinite(x) & np.isfinite(y)
+        x, y = x[valid], y[valid]
+        if len(x) >= 3 and np.std(x, ddof=1) > 0 and np.std(y, ddof=1) > 0:
+            zx = (x - x.mean()) / x.std(ddof=1)
+            zy = (y - y.mean()) / y.std(ddof=1)
+            r_z = np.sum(zx * zy) / (len(x) - 1)
+            n = len(x)
+            numerator = n * np.sum(x * y) - np.sum(x) * np.sum(y)
+            denominator = np.sqrt(
+                (n * np.sum(x * x) - np.sum(x) ** 2)
+                * (n * np.sum(y * y) - np.sum(y) ** 2)
+            )
+            r_raw = numerator / denominator
+            col1, col2 = st.columns(2)
+            col1.metric("Using Z-scores", f"{r_z:.6f}")
+            col2.metric("Using computational formula", f"{r_raw:.6f}")
+            st.caption(f"Absolute difference: {abs(r_z - r_raw):.3e}")
+        else:
+            st.info("Enter at least three valid paired observations, with variation in both variables.")
+    except Exception:
+        st.warning("Please enter numeric paired observations.")
+
+with tabs[4]:
+    st.header("Correlation as the cosine of an angle")
+    st.write("For three observations, construct the centred deviation vectors:")
+    st.latex(
+        r"\mathbf{x}=\begin{bmatrix}"
+        r"x_1-\bar{x}\\x_2-\bar{x}\\x_3-\bar{x}"
+        r"\end{bmatrix}"
+        r"\qquad"
+        r"\mathbf{y}=\begin{bmatrix}"
+        r"y_1-\bar{y}\\y_2-\bar{y}\\y_3-\bar{y}"
+        r"\end{bmatrix}"
+    )
+    st.write(
+        "These are vectors in three-dimensional coordinate space. Their three coordinates "
+        "represent the three observations, not three physical directions."
+    )
+    st.write("Pearson's correlation coefficient is the normalised dot product:")
+    st.latex(
+        r"r=\frac{\mathbf{x}\cdot\mathbf{y}}"
+        r"{\|\mathbf{x}\|\,\|\mathbf{y}\|}"
+        r"=\cos\theta"
+    )
+    st.write("Here, θ is the angle between the two centred vectors.")
+    left, right = st.columns(2)
+    with left:
+        xv = st.text_input("Enter three X observations, separated by commas", "2, 4, 6", key="vec_x")
+    with right:
+        yv = st.text_input("Enter three Y observations, separated by commas", "3, 5, 7", key="vec_y")
+    if st.button("Show vectors and projection", key="show_projection"):
+        try:
+            xraw = np.array([float(v.strip()) for v in xv.split(",")])
+            yraw = np.array([float(v.strip()) for v in yv.split(",")])
+            if len(xraw) != 3 or len(yraw) != 3:
+                st.error("Enter exactly three values for X and three for Y.")
+            else:
+                a = xraw - xraw.mean()
+                b = yraw - yraw.mean()
+                na, nb = np.linalg.norm(a), np.linalg.norm(b)
+                if na == 0 or nb == 0:
+                    st.error("Each variable must have some variation.")
+                else:
+                    dot = float(np.dot(a, b))
+                    r = dot / (na * nb)
+                    theta = float(np.degrees(np.arccos(np.clip(r, -1, 1))))
+                    projection = (dot / (na**2)) * a
+                    residual = b - projection
+                    st.write("Centred X vector:")
+                    st.latex(r"\mathbf{x}=" + r"\begin{bmatrix}" +
+                             r"\\ ".join([f"{v:.4f}" for v in a]) + r"\end{bmatrix}")
+                    st.write("Centred Y vector:")
+                    st.latex(r"\mathbf{y}=" + r"\begin{bmatrix}" +
+                             r"\\ ".join([f"{v:.4f}" for v in b]) + r"\end{bmatrix}")
+                    st.latex(r"\mathbf{x}\cdot\mathbf{y}=" + f"{dot:.4f}")
+                    st.latex(r"\theta=" + f"{theta:.2f}" + r"^\circ")
+                    st.latex(
+                        r"\cos\theta=" + f"{np.cos(np.radians(theta)):.4f}"
+                        r"\qquad\qquad r=" + f"{r:.4f}"
+                    )
+                    st.write("Projection of Y onto X:")
+                    st.latex(r"\operatorname{proj}_{\mathbf{x}}\mathbf{y}=" +
+                             r"\begin{bmatrix}" +
+                             r"\\ ".join([f"{v:.4f}" for v in projection]) +
+                             r"\end{bmatrix}")
+                    fig = plt.figure()
+                    ax = fig.add_subplot(111, projection="3d")
+                    origin = np.zeros(3)
+                    ax.quiver(*origin, *a, length=1, normalize=False, label="Centred X")
+                    ax.quiver(*origin, *b, length=1, normalize=False, label="Centred Y")
+                    ax.quiver(*origin, *projection, length=1, normalize=False, label="Projection of Y on X")
+                    ax.quiver(*projection, *residual, length=1, normalize=False, label="Perpendicular component")
+                    ax.set_xlabel("Observation 1")
+                    ax.set_ylabel("Observation 2")
+                    ax.set_zlabel("Observation 3")
+                    ax.set_title("Centred data vectors and projection")
+                    ax.legend()
+                    st.pyplot(fig)
+                    plt.close(fig)
+        except Exception:
+            st.error("Please enter numeric values separated by commas.")
+    st.markdown("### Why must r lie between −1 and +1?")
+    st.write("The angle between two non-zero vectors lies between 0° and 180°. Therefore:")
+    st.latex(r"0^\circ\leq\theta\leq180^\circ")
+    st.latex(
+        r"-1\leq\cos\theta\leq1"
+        r"\qquad\Longrightarrow\qquad"
+        r"\boxed{-1\leq r\leq1}"
+    )
+    st.markdown("""
+- **θ = 0°:** the vectors point in the same direction; correlation is +1.
+- **θ = 90°:** the vectors are perpendicular; correlation is 0.
+- **θ = 180°:** the vectors point in opposite directions; correlation is −1.
+
+A value of zero means no **linear** correlation; it does not necessarily mean that the variables are unrelated.
+""")
+
+st.divider()
+st.caption("Biostatistics Teaching Lab | Lecture 5 – Correlation")
