@@ -14,13 +14,14 @@ LECTURE_PAGES = [
     ("Lecture 5 – Correlation", "Lecture_05_Correlation.py", "↗️"),
     ("Lecture 6 – Formative Assessment", "Lecture_06_Formative_Assessment.py", "📝"),
     ("Lecture 7 – Introduction to Simple Linear Regression", "Lecture_07_Simple_Linear_Regression.py", "📈"),
+    ("Lecture 8 – Least Squares Method", "Lecture_08_Least_Squares_Method.py", "📐"),
 ]
 
 def home_page():
     st.title("📊 Biostatistics Teaching Lab")
     st.subheader("B.Pharm | BP801T – Biostatistics and Research Methodology")
     st.write("Welcome to the interactive, lecture-wise Biostatistics Teaching Lab.")
-    st.info("Lecture 7 introduces Simple Linear Regression. Select it from the sidebar to study the concepts, explore interactive demonstrations and attempt the self-assessment.")
+    st.info("Lecture 8 explores residuals and the least-squares method. Select it from the sidebar to compare a manually drawn line with the least-squares line, derive the regression equation and practise with pharmaceutical and health-science datasets.")
 
     st.markdown("### Course structure")
     units = [
