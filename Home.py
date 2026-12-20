@@ -1,60 +1,34 @@
 import streamlit as st
 from pathlib import Path
 
-st.set_page_config(
-    page_title="Biostatistics Teaching Lab",
-    page_icon="📊",
-    layout="wide",
-)
+st.set_page_config(page_title="Biostatistics Teaching Lab", page_icon="📊", layout="wide")
 
 PROJECT_DIR = Path(__file__).resolve().parent
 LECTURES_DIR = PROJECT_DIR / "Lectures"
 
 LECTURE_PAGES = [
-    ("Lecture 1 – Introduction to Biostatistics", "Lecture_01_Introduction_Biostatistics.py", "📘"),
+    ("Lecture 1 – Introduction", "Lecture_01_Introduction_Biostatistics.py", "📘"),
     ("Lecture 2 – Descriptive Statistics", "Lecture_02_Descriptive_Statistics.py", "📊"),
-    ("Lecture 3 – Central Tendency", "Lecture_03_Central_Tendency.py", "📈"),
-    ("Lecture 4 – Measures of Dispersion", "Lecture_04_Measures_of_Dispersion.py", "📉"),
-    ("Lecture 5 – Correlation", "Lecture_05_Correlation.py", "🔗"),
+    ("Lecture 3 – Central Tendency", "Lecture_03_Central_Tendency.py", "📐"),
+    ("Lecture 4 – Measures of Dispersion", "Lecture_04_Measures_of_Dispersion.py", "📏"),
+    ("Lecture 5 – Correlation", "Lecture_05_Correlation.py", "↗️"),
     ("Lecture 6 – Formative Assessment", "Lecture_06_Formative_Assessment.py", "📝"),
+    ("Lecture 7 – Introduction to Simple Linear Regression", "Lecture_07_Simple_Linear_Regression.py", "📈"),
 ]
-
 
 def home_page():
     st.title("📊 Biostatistics Teaching Lab")
     st.subheader("B.Pharm | BP801T – Biostatistics and Research Methodology")
-    st.write(
-        "Welcome to the interactive, lecture-wise Biostatistics Teaching Lab. "
-        "Study each lecture, explore the demonstrations and use Lecture 6 to assess "
-        "your understanding of the first five lectures."
-    )
+    st.write("Welcome to the interactive, lecture-wise Biostatistics Teaching Lab.")
+    st.info("Lecture 7 introduces Simple Linear Regression. Select it from the sidebar to study the concepts, explore interactive demonstrations and attempt the self-assessment.")
 
-    st.markdown("### Available lectures")
-    available = 0
-    for title, filename, icon in LECTURE_PAGES:
-        if (LECTURES_DIR / filename).exists():
-            available += 1
-            with st.container(border=True):
-                st.markdown(f"**{icon} {title}**")
-                st.caption("Open this module from the navigation menu.")
-        else:
-            st.warning(f"{title}: file not found. Expected: Lectures/{filename}")
-
-    st.info(f"{available} of {len(LECTURE_PAGES)} lecture files are available.")
-
-    st.markdown("### Lecture 6 – Formative Assessment")
-    st.write(
-        "The assessment covers the concepts, calculations and practical skills from "
-        "Lectures 1–5. Students enter their roll number, answer the questions and "
-        "submit. Each attempt is recorded with its score and answer selections."
-    )
     st.markdown("### Course structure")
     units = [
-        ("Unit I", "Lectures 1–10", "Introduction, descriptive statistics, correlation and regression"),
-        ("Unit II", "Lectures 11–20", "Probability, distributions, sampling and parametric tests"),
-        ("Unit III", "Lectures 21–30", "Non-parametric tests, research methodology and clinical studies"),
-        ("Unit IV", "Lectures 31–38", "Design principles, modelling and statistical software"),
-        ("Unit V", "Lectures 39–45", "Factorial designs and response surface methodology"),
+        ("Unit I", "Lectures 1–6", "Introduction, descriptive statistics, central tendency, dispersion, correlation and formative assessment"),
+        ("Unit II", "Lectures 7–9", "Simple linear regression: introduction, least squares method, interpretation and applications"),
+        ("Unit III", "Lectures 10–20", "Probability, probability distributions, sampling and statistical inference"),
+        ("Unit IV", "Lectures 21–35", "Parametric and non-parametric tests, research methodology and clinical studies"),
+        ("Unit V", "Lectures 36–45", "Design of experiments, factorial designs and response surface methodology"),
     ]
     for unit, lecture_range, description in units:
         with st.container(border=True):
@@ -63,8 +37,17 @@ def home_page():
             left.caption(lecture_range)
             right.write(description)
 
-    st.caption("Biostatistics Teaching Lab | BP801T | Pharmacy Education")
+    st.markdown("### Available lectures")
+    for title, filename, icon in LECTURE_PAGES:
+        if (LECTURES_DIR / filename).exists():
+            with st.container(border=True):
+                st.markdown(f"#### {icon} {title}")
+                st.caption("Open this lecture from the sidebar.")
+        else:
+            st.caption(f"{title} — page file not added yet.")
 
+    st.markdown("### How to use the lab")
+    st.write("1. Select a lecture from the sidebar.\n2. Study the explanations and pharmaceutical examples.\n3. Explore the interactive demonstrations.\n4. Attempt the activities and review the feedback.")
 
 pages = [st.Page(home_page, title="Home", icon="🏠", default=True)]
 for title, filename, icon in LECTURE_PAGES:
